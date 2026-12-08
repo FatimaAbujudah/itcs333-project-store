@@ -21,6 +21,23 @@ $rest   = $GLOBALS['__route']['rest'] ?? '';
 $method = http_method();
 $pdo    = db();
 
+/** GET /categories — all categories. */
+function catalog_list_categories(PDO $pdo): void
+{
+    $stmt = $pdo->prepare('SELECT id, name FROM categories ORDER BY id');
+    $stmt->execute();
+
+    $categories = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $categories[] = [
+            'id'   => (int) $row['id'],
+            'name' => (string) $row['name'],
+        ];
+    }
+
+    send_json(200, ['data' => $categories]);
+}
+
 // 2. The catalog is read-only for shoppers: only GET requests are served here.
 //    (Creating, editing and deleting products belongs to m5_admin.)
 if ($method !== 'GET') {
@@ -33,7 +50,7 @@ if ($rest === '/products') {
 } elseif (preg_match('#^/products/(\d+)$#', $rest, $matches)) {
     send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog']);   // TODO: step 4
 } elseif ($rest === '/categories') {
-    send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog']);   // TODO: step 2
+    catalog_list_categories($pdo);
 } else {
     send_error(404, 'NOT_FOUND');
 }
