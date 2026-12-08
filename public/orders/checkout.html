@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; }
+    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
+    main { padding: 24px; max-width: 720px; }
+    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+    .ok { background: #e8f5e9; color: #1b5e20; border: 1px solid #b7dfb9;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+    .err { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
+    button { padding: 8px 16px; font-size: 1rem; cursor: pointer; }
+    a { color: #1a4f8a; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Checkout</h1>
+    <nav><a href="/">Home</a> | <a href="index.html">My Orders</a></nav>
+  </header>
+  <main>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+    <p>Place an order for everything currently in your cart.</p>
+    <button id="place-order">Place order</button>
+    <div id="result"></div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    const button = document.getElementById('place-order');
+    const result = document.getElementById('result');
+
+    function show(cls, html) {
+      result.innerHTML = '<div class="' + cls + '">' + html + '</div>';
+    }
+
+    async function placeOrder() {
+      button.disabled = true;                              // stops double clicks creating two orders
+      result.textContent = '';
+
+      const res = await apiFetch('/api/orders', { method: 'POST' });
+      if (!res) { button.disabled = false; return; }       // 503 or network error: banner is already shown
+
+      if (res.status === 201) {
+        const o = await res.json();
+        show('ok',
+          'Order #' + o.id + ' placed. Total: $' + Number(o.total).toFixed(2) +
+          '. <a href="detail.html?id=' + o.id + '">View order</a>');
+        return;                                            // button stays disabled: the cart is now empty
+      }
+
+      if (res.status === 400) show('err', 'Your cart is empty.');
+      else if (res.status === 401) show('err', 'Please log in to place an order.');
+      else if (res.status === 409) {
+        const body = await res.json();
+        show('err', 'Not enough stock for product #' + body.product_id + '. Please update your cart.');
+      }
+      else show('err', 'Something went wrong. Please try again.');
+
+      button.disabled = false;
+    }
+
+    button.addEventListener('click', placeOrder);
+  </script>
+</body>
+</html>
