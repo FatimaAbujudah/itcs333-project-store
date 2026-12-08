@@ -21,6 +21,36 @@ $rest   = $GLOBALS['__route']['rest'] ?? '';
 $method = http_method();
 $pdo    = db();
 
+/**
+ * Return one product in the exact shape the contract requires:
+ * { "id": int, "category_id": int, "name": string, "price": number, "stock": int }
+ * The cart and orders modules read these fields, so the types must be correct.
+ */
+function catalog_format_product(array $row): array
+{
+    return [
+        'id'          => (int) $row['id'],
+        'category_id' => (int) $row['category_id'],
+        'name'        => (string) $row['name'],
+        'price'       => (float) $row['price'],
+        'stock'       => (int) $row['stock'],
+    ];
+}
+
+/** GET /products — all products. */
+function catalog_list_products(PDO $pdo): void
+{
+    $stmt = $pdo->prepare('SELECT id, category_id, name, price, stock FROM products ORDER BY id');
+    $stmt->execute();
+
+    $products = [];
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $products[] = catalog_format_product($row);
+    }
+
+    send_json(200, ['data' => $products]);
+}
+
 /** GET /categories — all categories. */
 function catalog_list_categories(PDO $pdo): void
 {
@@ -46,7 +76,7 @@ if ($method !== 'GET') {
 
 // 3. Routing: choose the right function from the path.
 if ($rest === '/products') {
-    send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog']);   // TODO: step 3
+    catalog_list_products($pdo);
 } elseif (preg_match('#^/products/(\d+)$#', $rest, $matches)) {
     send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog']);   // TODO: step 4
 } elseif ($rest === '/categories') {
