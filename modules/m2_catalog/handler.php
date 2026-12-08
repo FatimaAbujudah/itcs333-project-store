@@ -37,11 +37,30 @@ function catalog_format_product(array $row): array
     ];
 }
 
-/** GET /products — all products. */
+/** GET /products — all products, with optional filter by category and search by name. */
 function catalog_list_products(PDO $pdo): void
 {
-    $stmt = $pdo->prepare('SELECT id, category_id, name, price, stock FROM products ORDER BY id');
-    $stmt->execute();
+    $sql    = 'SELECT id, category_id, name, price, stock FROM products WHERE 1 = 1';
+    $params = [];
+
+    // Optional filter: ?category_id=2
+    if (isset($_GET['category_id']) && is_numeric($_GET['category_id'])) {
+        $sql .= ' AND category_id = ?';
+        $params[] = (int) $_GET['category_id'];
+    }
+
+    // Optional search: ?q=note  ->  name contains "note" (any letter case)
+    $q = trim((string) ($_GET['q'] ?? ''));
+    if ($q !== '') {
+        $sql .= ' AND LOWER(name) LIKE LOWER(?)';
+        $params[] = '%' . $q . '%';
+    }
+
+    $sql .= ' ORDER BY id';
+
+    // Prepared statement: user input is sent as data, never as SQL code.
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
 
     $products = [];
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
