@@ -51,6 +51,21 @@ function catalog_list_products(PDO $pdo): void
     send_json(200, ['data' => $products]);
 }
 
+/** GET /products/{id} — one product, or 404 if it does not exist. */
+function catalog_get_product(PDO $pdo, int $id): void
+{
+    $stmt = $pdo->prepare('SELECT id, category_id, name, price, stock FROM products WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);   // one row only, so no loop
+
+    if (!$row) {
+        send_error(404, 'NOT_FOUND');
+    }
+
+    // The contract returns the product object directly (not inside "data").
+    send_json(200, catalog_format_product($row));
+}
+
 /** GET /categories — all categories. */
 function catalog_list_categories(PDO $pdo): void
 {
@@ -78,7 +93,7 @@ if ($method !== 'GET') {
 if ($rest === '/products') {
     catalog_list_products($pdo);
 } elseif (preg_match('#^/products/(\d+)$#', $rest, $matches)) {
-    send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog']);   // TODO: step 4
+    catalog_get_product($pdo, (int) $matches[1]);
 } elseif ($rest === '/categories') {
     catalog_list_categories($pdo);
 } else {
