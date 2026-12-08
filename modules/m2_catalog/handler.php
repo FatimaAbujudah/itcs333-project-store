@@ -2,14 +2,38 @@
 declare(strict_types=1);
 
 /**
- * ITCS333 Project starter — m2_catalog handler (module under construction).
- * Implement the endpoints in contracts/ for your module.
- * The routing context is in $GLOBALS['__route'] ('area', 'rest', 'uri').
- * Use db() from src/db.php and the helpers in src/http.php.
+ * m2_catalog — Catalog module (Campus Marketplace)
+ *
+ * Read-only JSON API for products and categories.
+ * Contract: contracts/catalog.md
+ *
+ *   GET /api/catalog/products              list products (optional ?category_id=N and ?q=text)
+ *   GET /api/catalog/products/{id}         one product, or 404 { "error": "NOT_FOUND" }
+ *   GET /api/catalog/categories            list categories
+ *
+ * public/api.php has already loaded src/db.php and src/http.php,
+ * so db(), http_method(), send_json() and send_error() are ready to use.
  */
 
-$rest = $GLOBALS['__route']['rest'] ?? '';
+// 1. Read the routing info that public/api.php prepared for us.
+//    For /api/catalog/products/3 the value of $rest is "/products/3".
+$rest   = $GLOBALS['__route']['rest'] ?? '';
+$method = http_method();
+$pdo    = db();
 
-// TODO: implement your module's endpoints here (see contracts/).
+// 2. The catalog is read-only for shoppers: only GET requests are served here.
+//    (Creating, editing and deleting products belongs to m5_admin.)
+if ($method !== 'GET') {
+    send_error(404, 'NOT_FOUND');
+}
 
-send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog', 'rest' => $rest]);
+// 3. Routing: choose the right function from the path.
+if ($rest === '/products') {
+    send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog']);   // TODO: step 3
+} elseif (preg_match('#^/products/(\d+)$#', $rest, $matches)) {
+    send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog']);   // TODO: step 4
+} elseif ($rest === '/categories') {
+    send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog']);   // TODO: step 2
+} else {
+    send_error(404, 'NOT_FOUND');
+}
