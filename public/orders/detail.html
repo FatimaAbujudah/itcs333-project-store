@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order Details</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; }
+    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
+    main { padding: 24px; max-width: 720px; }
+    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #ccc; }
+    a { color: #1a4f8a; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Order Details</h1>
+    <nav><a href="/">Home</a> | <a href="index.html">My Orders</a></nav>
+  </header>
+  <main>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+    <div id="order">Loading order…</div>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    async function loadOrder() {
+      const box = document.getElementById('order');
+      const id = new URLSearchParams(window.location.search).get('id');
+      if (!id) { box.textContent = 'No order selected.'; return; }
+
+      const res = await apiFetch('/api/orders/' + encodeURIComponent(id));
+      if (!res) { box.textContent = ''; return; }          // 503 or network error: banner is already shown
+
+      if (res.status === 401) { box.textContent = 'Please log in to see this order.'; return; }
+      if (res.status === 403) { box.textContent = 'This order belongs to another user.'; return; }
+      if (res.status === 404) { box.textContent = 'Order not found.'; return; }
+      if (res.status !== 200) { box.textContent = 'Could not load this order.'; return; }
+
+      const o = await res.json();
+      const rows = o.items.map((it) =>
+        '<tr>' +
+          '<td>Product #' + it.product_id + '</td>' +
+          '<td>' + it.qty + '</td>' +
+          '<td>$' + Number(it.unit_price).toFixed(2) + '</td>' +
+          '<td>$' + (it.qty * it.unit_price).toFixed(2) + '</td>' +
+        '</tr>'
+      ).join('');
+
+      box.innerHTML =
+        '<h2>Order #' + o.id + '</h2>' +
+        '<p>Placed on ' + escapeHtml(o.created_at) + '</p>' +
+        '<table><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Subtotal</th></tr>' + rows + '</table>' +
+        '<p><strong>Total: $' + Number(o.total).toFixed(2) + '</strong></p>';
+    }
+
+    document.addEventListener('DOMContentLoaded', loadOrder);
+  </script>
+</body>
+</html>
