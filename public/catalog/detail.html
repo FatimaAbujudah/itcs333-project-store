@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product details — Campus Marketplace</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; color: #222; }
+    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
+    header a { color: #1a4f8a; margin-right: 16px; }
+    main { padding: 24px; max-width: 640px; }
+    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+    .card { border: 1px solid #ccc; border-radius: 6px; padding: 16px; }
+    .card h2 { margin-top: 0; }
+    .out { color: #b71c1c; }
+    a { color: #1a4f8a; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Campus Marketplace</h1>
+    <nav><a href="/catalog/">Products</a><a href="/cart/">Cart</a><a href="/orders/">Orders</a></nav>
+  </header>
+  <main>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+
+    <div id="product-details">Loading...</div>
+    <p><a href="/catalog/">Back to products</a></p>
+  </main>
+
+  <script src="/app.js"></script>
+  <script src="/catalog/detail.js"></script>
+</body>
+</html>
