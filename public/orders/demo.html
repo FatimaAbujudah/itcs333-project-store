@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>m4_orders demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; }
+    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
+    main { padding: 24px; max-width: 900px; }
+    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+    section { border: 1px solid #ccc; border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; }
+    h2 { margin: 0 0 8px; font-size: 1.1rem; }
+    button { padding: 6px 12px; margin: 2px; cursor: pointer; }
+    input, select { padding: 5px; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 4px; color: #fff; font-weight: bold; }
+    .ok-b { background: #2e7d32; } .err-b { background: #b71c1c; }
+    .msg { padding: 8px 12px; border-radius: 4px; }
+    .ok-m { background: #e8f5e9; color: #1b5e20; } .err-m { background: #fdecea; color: #b71c1c; }
+    table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+    th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #ccc; }
+    pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>m4_orders demo</h1>
+    <div>Checkout, order history and order by id</div>
+  </header>
+  <main>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+
+    <section>
+      <h2>1. Who is logged in (instructor auth stub)</h2>
+      <p id="who">Checking…</p>
+      <button onclick="loginAs('demo','demo123',false)">Log in as demo (user A)</button>
+      <button onclick="loginAs('demo2','demo123',false)">Log in as demo2 (user B)</button>
+      <button onclick="loginAs('demoadmin','demo123',true)">Log in as demoadmin (admin)</button>
+      <button onclick="logout()">Log out</button>
+    </section>
+
+    <section>
+      <h2>2. Cart (instructor cart stub)</h2>
+      <select id="pid"></select>
+      <input id="qty" type="number" min="1" value="1" style="width:70px">
+      <button onclick="addCart(+pid.value, +qty.value)">Add to cart</button><br>
+      <button onclick="fillDemoCart()">Fill demo cart (2 Notebooks + 1 Pen)</button>
+      <button onclick="addCart(1, 999)">Too much stock (999 Notebooks)</button>
+      <button onclick="viewCart()">View cart</button>
+      <button onclick="emptyCart()">Empty cart</button>
+    </section>
+
+    <section>
+      <h2>3. Orders (my module)</h2>
+      <button onclick="checkout()">Checkout (POST /api/orders)</button>
+      <button onclick="history()">My order history (GET /api/orders)</button><br>
+      <input id="oid" placeholder="order id" style="width:100px">
+      <button onclick="findOrder()">Find order (GET /api/orders/id)</button>
+    </section>
+
+    <section>
+      <h2>Result</h2>
+      <div id="out">Press a button above.</div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+  <script>
+    const NAMES = { 1: 'Notebook', 2: 'Pen', 3: 'USB Drive 32GB', 4: 'Web Development Book', 5: 'Headphones' };
+    const ERR = {
+      AUTH_REQUIRED: 'You are not logged in.',
+      CART_EMPTY: 'Your cart is empty, so there is nothing to order.',
+      INSUFFICIENT_STOCK: 'Not enough stock for one of the products.',
+      FORBIDDEN: 'This order belongs to another user, and you are not an admin.',
+      NOT_FOUND: 'No order exists with this id.'
+    };
+
+    async function call(method, url, body) {
+      const opts = { method, headers: {} };
+      if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      const res = await apiFetch(url, opts);
+      if (!res) return null;                               // 503 or network error: banner is already shown
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      return { status: res.status, data };
+    }
+
+    function itemsTable(items) {
+      const rows = items.map((it) =>
+        '<tr><td>#' + it.product_id + ' ' + escapeHtml(NAMES[it.product_id] || '') + '</td><td>' + it.qty +
+        '</td><td>$' + Number(it.unit_price).toFixed(2) + '</td><td>$' + (it.qty * it.unit_price).toFixed(2) + '</td></tr>').join('');
+      return '<table><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Subtotal</th></tr>' + rows + '</table>';
+    }
+
+    function show(title, r) {
+      const out = document.getElementById('out');
+      if (!r) { out.innerHTML = '<p class="msg err-m">No response from the server.</p>'; return; }
+      const d = r.data || {};
+      const ok = r.status >= 200 && r.status < 300;
+      let h = '<p><span class="badge ' + (ok ? 'ok-b' : 'err-b') + '">' + r.status + '</span> <strong>' + escapeHtml(title) + '</strong></p>';
+      if (d.error) {
+        h += '<p class="msg err-m">' + escapeHtml(ERR[d.error] || d.error) +
+             (d.product_id ? ' Product #' + d.product_id + ' (' + escapeHtml(NAMES[d.product_id] || '?') + ').' : '') + '</p>';
+      } else if (d.items) {
+        h += '<p class="msg ok-m">Order #' + d.id + ' of user ' + d.user_id + ', placed ' + escapeHtml(d.created_at) +
+             '. Total: $' + Number(d.total).toFixed(2) + '</p>' + itemsTable(d.items);
+      } else if (Array.isArray(d.data) && d.data.length && d.data[0].created_at) {
+        h += '<table><tr><th>Order</th><th>Date</th><th>Total</th></tr>' + d.data.map((o) =>
+          '<tr><td>#' + o.id + '</td><td>' + escapeHtml(o.created_at) + '</td><td>$' + Number(o.total).toFixed(2) + '</td></tr>').join('') + '</table>';
+      } else if (Array.isArray(d.data) && d.data.length === 0) {
+        h += '<p class="msg ok-m">The list is empty.</p>';
+      }
+      h += '<details open><summary>Raw JSON from the server</summary><pre>' + escapeHtml(JSON.stringify(d, null, 2)) + '</pre></details>';
+      out.innerHTML = h;
+    }
+
+    async function refreshWho() {
+      const r = await call('GET', '/api/auth/me');
+      document.getElementById('who').textContent = (r && r.status === 200)
+        ? 'Logged in as ' + r.data.username + ' (user id ' + r.data.id + (r.data.is_admin ? ', admin' : '') + ')'
+        : 'Not logged in';
+    }
+
+    async function loginAs(username, password, isAdmin) {
+      let r = await call('POST', '/api/auth/login', { username, password });
+      if (r && r.status === 401) {                         // first time: create the user, then log in
+        await call('POST', '/api/auth/register', { username, password, is_admin: isAdmin });
+        r = await call('POST', '/api/auth/login', { username, password });
+      }
+      show('Log in as ' + username, r);
+      refreshWho();
+    }
+
+    async function logout() {
+      show('Log out', await call('POST', '/api/auth/logout'));
+      refreshWho();
+    }
+
+    async function addCart(pid, qty) { show('Add to cart', await call('POST', '/api/cart', { product_id: pid, qty: qty })); }
+    async function viewCart() { show('View cart', await call('GET', '/api/cart')); }
+    async function fillDemoCart() {
+      await call('POST', '/api/cart', { product_id: 1, qty: 2 });
+      show('Fill demo cart', await call('POST', '/api/cart', { product_id: 2, qty: 1 }));
+    }
+    async function emptyCart() {
+      const r = await call('GET', '/api/cart');
+      if (r && r.status === 200) for (const l of r.data.data) await call('DELETE', '/api/cart/' + l.id);
+      show('Empty cart', await call('GET', '/api/cart'));
+    }
+
+    async function checkout() { show('Checkout: POST /api/orders', await call('POST', '/api/orders')); }
+    async function history() { show('History: GET /api/orders', await call('GET', '/api/orders')); }
+    async function findOrder() {
+      const id = document.getElementById('oid').value.trim();
+      show('Find order: GET /api/orders/' + id, await call('GET', '/api/orders/' + encodeURIComponent(id)));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('pid').innerHTML = Object.keys(NAMES).map((k) =>
+        '<option value="' + k + '">#' + k + ' ' + NAMES[k] + '</option>').join('');
+      refreshWho();
+    });
+  </script>
+</body>
+</html>
