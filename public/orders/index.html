@@ -4,57 +4,42 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My Orders</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 0; }
-    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
-    main { padding: 24px; max-width: 720px; }
-    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
-      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
-    table { border-collapse: collapse; width: 100%; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #ccc; }
-    a { color: #1a4f8a; }
-  </style>
+  <link rel="stylesheet" href="orders.css">
 </head>
 <body>
   <header>
-    <h1>My Orders</h1>
-    <nav><a href="/">Home</a> | <a href="checkout.html">Checkout</a></nav>
+    <h1>My orders</h1>
+    <nav><a href="/">Home</a> | <a href="checkout.html">Checkout</a> | <a href="index.html">My orders</a> | <a href="detail.html">Find an order</a></nav>
   </header>
+  <div id="login-bar"></div>
   <main>
     <div id="error-banner" class="error-banner" role="alert"></div>
-    <div id="orders">Loading orders…</div>
+    <div id="orders"></div>
   </main>
 
   <script src="/app.js"></script>
-  <script>
-    async function loadOrders() {
-      const box = document.getElementById('orders');
-      const res = await apiFetch('/api/orders');
-      if (!res) { box.textContent = ''; return; }          // 503 or network error: banner is already shown
+  <script src="orders.js"></script>
+<script>
+  async function pageInit() {
+    const box = document.getElementById('orders');
+    box.textContent = 'Loading your orders…';
+    const r = await api('GET', '/api/orders');
+    if (!r) { box.textContent = 'Server unreachable. Is PHP running?'; return; }
+    if (r.status === 401) { box.textContent = 'Please log in to see your orders.'; return; }
+    if (r.status !== 200) { box.textContent = 'Sorry, your orders could not be loaded.'; return; }
 
-      if (res.status === 401) { box.textContent = 'Please log in to see your orders.'; return; }
-      if (res.status !== 200) { box.textContent = 'Could not load your orders.'; return; }
-
-      const body = await res.json();
-      if (!body.data || body.data.length === 0) {
-        box.innerHTML = '<p>You have no orders yet.</p>';
-        return;
-      }
-
-      const rows = body.data.map((o) =>
-        '<tr>' +
-          '<td>#' + o.id + '</td>' +
-          '<td>' + escapeHtml(o.created_at) + '</td>' +
-          '<td>$' + Number(o.total).toFixed(2) + '</td>' +
-          '<td><a href="detail.html?id=' + o.id + '">View</a></td>' +
-        '</tr>'
-      ).join('');
-
-      box.innerHTML =
-        '<table><tr><th>Order</th><th>Date</th><th>Total</th><th></th></tr>' + rows + '</table>';
+    const list = (r.data && r.data.data) || [];
+    if (list.length === 0) {
+      box.innerHTML = '<p>You haven’t placed any orders yet.</p>';
+      return;
     }
-
-    document.addEventListener('DOMContentLoaded', loadOrders);
-  </script>
-</body>
-</html>
+    const rows = list.map((o) =>
+      '<tr><td>#' + o.id + '</td><td>' + escapeHtml(o.created_at) +
+      '</td><td>' + money(o.total) +
+      '</td><td><a href="detail.html?id=' + o.id + '">View order</a></td></tr>'
+    ).join('');
+    box.innerHTML =
+      '<table><tr><th>Order</th><th>Date</th><th>Total</th><th></th></tr>' +
+      rows + '</table>';
+  }
+</script>
