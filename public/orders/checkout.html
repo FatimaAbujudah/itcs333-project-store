@@ -4,68 +4,79 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Checkout</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 0; }
-    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
-    main { padding: 24px; max-width: 720px; }
-    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
-      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
-    .ok { background: #e8f5e9; color: #1b5e20; border: 1px solid #b7dfb9;
-      padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
-    .err { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
-      padding: 10px 14px; border-radius: 4px; margin: 12px 0; }
-    button { padding: 8px 16px; font-size: 1rem; cursor: pointer; }
-    a { color: #1a4f8a; }
-  </style>
+  <link rel="stylesheet" href="orders.css">
 </head>
 <body>
   <header>
     <h1>Checkout</h1>
-    <nav><a href="/">Home</a> | <a href="index.html">My Orders</a></nav>
+    <nav><a href="/">Home</a> | <a href="checkout.html">Checkout</a> | <a href="index.html">My orders</a> | <a href="detail.html">Find an order</a></nav>
   </header>
+  <div id="login-bar"></div>
   <main>
     <div id="error-banner" class="error-banner" role="alert"></div>
-    <p>Place an order for everything currently in your cart.</p>
+    <h2>Your cart</h2>
+    <div id="cart"></div>
     <button id="place-order">Place order</button>
     <div id="result"></div>
   </main>
 
   <script src="/app.js"></script>
-  <script>
-    const button = document.getElementById('place-order');
-    const result = document.getElementById('result');
+  <script src="orders.js"></script>
+<script>
+  const button = document.getElementById('place-order');
+  const result = document.getElementById('result');
 
-    function show(cls, html) {
-      result.innerHTML = '<div class="' + cls + '">' + html + '</div>';
+  function say(cls, html) {
+    result.innerHTML = '<div class="' + cls + '">' + html + '</div>';
+  }
+
+  async function refreshCart() {
+    const box = document.getElementById('cart');
+    box.textContent = 'Loading your cart…';
+    const r = await api('GET', '/api/cart');
+    if (!r) { box.textContent = 'Server unreachable. Is PHP running?'; return; }
+    if (r.status === 401) { box.textContent = 'Please log in to see your cart.'; return; }
+    if (r.status !== 200) { box.textContent = 'Sorry, your cart could not be loaded.'; return; }
+
+    const lines = (r.data && r.data.data) || [];
+    if (lines.length === 0) { box.innerHTML = '<p>Your cart is empty.</p>'; return; }
+    box.innerHTML = itemsTable(lines) +
+      '<p><strong>Total: ' + money(r.data.total) + '</strong></p>';
+  }
+
+  function pageInit() {
+    result.textContent = '';
+    refreshCart();
+  }
+
+  async function sendOrder() {
+    const r = await api('POST', '/api/orders');
+    if (!r) { say('err', 'Server unreachable. Is PHP running?'); return; }
+    const d = r.data || {};
+    if (r.status === 201) {
+      say('ok',
+        '<strong>Order #' + d.id + ' placed successfully!</strong> Thank you for your purchase.' +
+        itemsTable(d.items) +
+        '<p>Total paid: ' + money(d.total) +
+        ' · <a href="detail.html?id=' + d.id + '">View this order</a></p>');
+      refreshCart();
+    } else if (r.status === 400) {
+      say('err', 'Your cart is empty. Add some items before placing an order.');
+    } else if (r.status === 401) {
+      say('err', 'Please log in before placing an order.');
+    } else if (r.status === 409) {
+      say('err', 'Sorry, there isn’t enough stock of ' +
+        escapeHtml(productName(d.product_id)) +
+        ' for this order. Please reduce the quantity in your cart.');
+    } else {
+      say('err', 'Something went wrong (HTTP ' + r.status + ').');
     }
+  }
 
-    async function placeOrder() {
-      button.disabled = true;                              // stops double clicks creating two orders
-      result.textContent = '';
-
-      const res = await apiFetch('/api/orders', { method: 'POST' });
-      if (!res) { button.disabled = false; return; }       // 503 or network error: banner is already shown
-
-      if (res.status === 201) {
-        const o = await res.json();
-        show('ok',
-          'Order #' + o.id + ' placed. Total: $' + Number(o.total).toFixed(2) +
-          '. <a href="detail.html?id=' + o.id + '">View order</a>');
-        return;                                            // button stays disabled: the cart is now empty
-      }
-
-      if (res.status === 400) show('err', 'Your cart is empty.');
-      else if (res.status === 401) show('err', 'Please log in to place an order.');
-      else if (res.status === 409) {
-        const body = await res.json();
-        show('err', 'Not enough stock for product #' + body.product_id + '. Please update your cart.');
-      }
-      else show('err', 'Something went wrong. Please try again.');
-
-      button.disabled = false;
-    }
-
-    button.addEventListener('click', placeOrder);
-  </script>
-</body>
-</html>
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    result.textContent = '';
+    await sendOrder();
+    button.disabled = false;
+  });
+</script>
