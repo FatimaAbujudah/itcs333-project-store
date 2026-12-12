@@ -19,6 +19,7 @@ if(!isset($user_id)){
 }
 
 if ($method === 'POST' && $path === ''){
+/** placing and order: first checks if the cart is empty or not then proccesses the order and fills order and order items tables in DB*/
 $stmt = $conn->prepare("SELECT * FROM cart_items WHERE user_id = ?");
 $stmt->execute([$user_id]);
 $userCart = $stmt->fetchAll();
@@ -64,6 +65,7 @@ send_json(201, [ 'id'=> $order_id,'user_id'=> (int) $user_id,'total'=> round($to
 }
 
 if ($method === 'GET' && $path === ''){
+    /** returns the order hirstory of that user id */
     $data = [];
     $stmt= $conn->prepare("SELECT * FROM orders WHERE user_id = ?");
     $stmt->execute([$user_id]);
@@ -76,7 +78,7 @@ if ($method === 'GET' && $path === ''){
 
 }
 if ($method === 'GET' && $path !== '') {
-
+    /** return the order items of a given order id */
     $givenId = param_id($path);
 
      if ($givenId === null ){
