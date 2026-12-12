@@ -2,8 +2,6 @@
 
 ## Members & module allocation
 | Student ID | Name | Module(s) owned |
-|---|---|---|
-=======
 | 202409283 | Noor ALi abbas | m1_auth |
 | 202308326 | Kawthar Hussain | m2_catalog |
 | 202409685 | Fatima Majeed Ahmed  | m3_cart |

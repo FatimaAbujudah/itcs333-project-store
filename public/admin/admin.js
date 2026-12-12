@@ -19,11 +19,6 @@ function showBanner(message, type = 'success') {
 }
 
 async function requestJson(path, options = {}) {
-  // Use shared apiFetch() from public/app.js when available
-  if (typeof window.apiFetch === 'function') {
-    return await window.apiFetch(path, options);
-  }
-
   const response = await fetch(path, options);
   let data = null;
   try {
