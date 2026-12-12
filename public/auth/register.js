@@ -30,7 +30,7 @@ async function processRegistration(e) {
 
     if (response.status === 201) {
       showMessage('Account created. Going to login...', true);
-      setTimeout(() => window.location.href = '/auth/login.html', 1500);
+      setTimeout(() => window.location.href = 'login.html', 1500);
     } else if (result.error === 'USERNAME_TAKEN') {
       showMessage('That username is already taken.');
     } else if (result.error === 'VALIDATION') {
