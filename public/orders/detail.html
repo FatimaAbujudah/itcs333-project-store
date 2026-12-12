@@ -3,61 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Order Details</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 0; }
-    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
-    main { padding: 24px; max-width: 720px; }
-    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
-      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
-    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #ccc; }
-    a { color: #1a4f8a; }
-  </style>
+  <title>Find an order</title>
+  <link rel="stylesheet" href="orders.css">
 </head>
 <body>
   <header>
-    <h1>Order Details</h1>
-    <nav><a href="/">Home</a> | <a href="index.html">My Orders</a></nav>
+    <h1>Find an order</h1>
+    <nav><a href="/">Home</a> | <a href="checkout.html">Checkout</a> | <a href="index.html">My orders</a> | <a href="detail.html">Find an order</a></nav>
   </header>
+  <div id="login-bar"></div>
   <main>
     <div id="error-banner" class="error-banner" role="alert"></div>
-    <div id="order">Loading order…</div>
+    <form id="find-form">
+      <input id="order-id" type="number" min="0" placeholder="Order number">
+      <button type="submit">Find order</button>
+    </form>
+    <div id="order"></div>
   </main>
 
   <script src="/app.js"></script>
-  <script>
-    async function loadOrder() {
-      const box = document.getElementById('order');
-      const id = new URLSearchParams(window.location.search).get('id');
-      if (!id) { box.textContent = 'No order selected.'; return; }
+  <script src="orders.js"></script>
+<script>
+  const wanted = new URLSearchParams(window.location.search).get('id');
+  if (wanted) document.getElementById('order-id').value = wanted;
 
-      const res = await apiFetch('/api/orders/' + encodeURIComponent(id));
-      if (!res) { box.textContent = ''; return; }          // 503 or network error: banner is already shown
+  document.getElementById('find-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = document.getElementById('order-id').value.trim();
+    if (v) window.location.href = 'detail.html?id=' + encodeURIComponent(v);
+  });
 
-      if (res.status === 401) { box.textContent = 'Please log in to see this order.'; return; }
-      if (res.status === 403) { box.textContent = 'This order belongs to another user.'; return; }
-      if (res.status === 404) { box.textContent = 'Order not found.'; return; }
-      if (res.status !== 200) { box.textContent = 'Could not load this order.'; return; }
-
-      const o = await res.json();
-      const rows = o.items.map((it) =>
-        '<tr>' +
-          '<td>Product #' + it.product_id + '</td>' +
-          '<td>' + it.qty + '</td>' +
-          '<td>$' + Number(it.unit_price).toFixed(2) + '</td>' +
-          '<td>$' + (it.qty * it.unit_price).toFixed(2) + '</td>' +
-        '</tr>'
-      ).join('');
-
-      box.innerHTML =
-        '<h2>Order #' + o.id + '</h2>' +
-        '<p>Placed on ' + escapeHtml(o.created_at) + '</p>' +
-        '<table><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Subtotal</th></tr>' + rows + '</table>' +
-        '<p><strong>Total: $' + Number(o.total).toFixed(2) + '</strong></p>';
+  async function pageInit() {
+    const box = document.getElementById('order');
+    if (!wanted) {
+      box.textContent = 'Enter an order number above to look it up.';
+      return;
+    }
+    box.textContent = 'Loading order #' + wanted + '…';
+    const r = await api('GET', '/api/orders/' + encodeURIComponent(wanted));
+    if (!r) { box.textContent = 'Server unreachable. Is PHP running?'; return; }
+    if (r.status === 401) {
+      box.innerHTML = '<div class="err">Please log in to view this order.</div>';
+      return;
+    }
+    if (r.status === 403) {
+      box.innerHTML = '<div class="err">You don’t have permission to view this order. It belongs to another customer.</div>';
+      return;
+    }
+    if (r.status === 404) {
+      box.innerHTML = '<div class="err">Order not found. Please check the order number.</div>';
+      return;
+    }
+    if (r.status !== 200) {
+      box.innerHTML = '<div class="err">Sorry, this order could not be loaded (HTTP ' + r.status + ').</div>';
+      return;
     }
 
-    document.addEventListener('DOMContentLoaded', loadOrder);
-  </script>
-</body>
-</html>
+    const o = r.data;
+    box.innerHTML =
+      '<h2>Order #' + o.id + '</h2>' +
+      '<p>Placed on ' + escapeHtml(o.created_at) + ' · Customer: user #' + o.user_id + '</p>' +
+      itemsTable(o.items) +
+      '<p><strong>Total: ' + money(o.total) + '</strong></p>';
+  }
+</script>
