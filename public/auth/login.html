@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Create account - Campus Marketplace</title>
+    <title>Log in - Campus Marketplace</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -48,8 +48,8 @@
     <header>
         <h1>Campus Marketplace</h1>
         <nav>
-            <a href="auth/register.html">Create account</a> |
-            <a href="auth/login.html">Log in</a>
+            <a href="register.html">Create account</a> |
+            <a href="login.html">Log in</a>
         </nav>
     </header>
     <main>
@@ -69,7 +69,7 @@
                         style="width: 380px; padding: 8px; box-sizing: border-box;">
                 </p>
                 <button type="submit">Log in</button>
-                <p>No account? <a href="/auth/register.html">Create one</a></p>
+                <p>No account? <a href="register.html">Create one</a></p>
             </form>
             <div id="logged-in" style="display: none;">
                 <p>You are logged in as <strong id="who"></strong>.</p>
@@ -77,8 +77,8 @@
             </div>
         </section>
     </main>
-    <script src="/app.js"></script>
-    <script src="/auth/login.js"></script>
+    <script src="../app.js"></script>
+    <script src="login.js"></script>
 </body>
 
 </html>
